@@ -46,6 +46,9 @@ def detectAndDisplay(frame):
         
         # diva (my code obvs)
         cv.putText(frame, "Who is that diva?", (40, 40), cv.FONT_HERSHEY_SCRIPT_COMPLEX, 1, (255, 0, 0), 2)
+    # mirror image
+    frame = cv.flip(frame, 1)
+    # display in window
     cv.imshow("diva detector", frame)
 
 
