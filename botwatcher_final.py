@@ -1,116 +1,71 @@
-import opencv as cv2
+# thank you to the OpenCV haar cascade tutorial from version 3 and older by Ana Huamán for most of this code
+from __future__ import print_function
+import cv2 as cv
 
-#Initialize a face cascade using the frontal face haar cascade provided
-#with the OpenCV2 library
-faceCascade = cv2.CascadeClassifier('haarcascade_frontalface_default.xml')
+# add path to haar - thanks behnamazimi from https://github.com/opencv/opencv/issues/22644
+face_cascade = cv.CascadeClassifier(cv.data.haarcascades + 'haarcascade_frontalface_default.xml')
 
-#The desired output width and height
-OUTPUT_SIZE_WIDTH = 775
-OUTPUT_SIZE_HEIGHT = 600
+def detectAndDisplay(frame):
+    # haar cascades are a good ol fashioned black and white algorithm so we first change the colours
+    frame_gray = cv.cvtColor(frame, cv.COLOR_BGR2GRAY)
+    frame_gray = cv.equalizeHist(frame_gray)
 
-#Open the first webcame device
-capture = cv2.VideoCapture(0)
+    # Detect faces (outputs a list of rectangles)
+    faces = face_cascade.detectMultiScale(frame_gray, 1.1, 5, 5, (100,100)) # set an arbitrary minimum size and increased min neighbours parameter to stop it clocking tiny background stuff as faces
+    if len(faces) == 0:
+        cv.putText(frame,"I forgot that diva's name", (40, 40), cv.FONT_HERSHEY_SIMPLEX, 1, (90, 190, 0), 2)
 
-#Create two opencv named windows
-cv2.namedWindow("base-image", cv2.WINDOW_AUTOSIZE)
-cv2.namedWindow("result-image", cv2.WINDOW_AUTOSIZE)
+    # draw graphics around each rectangle in the list
+    for (x,y,w,h) in faces:
+        color = (200, 100, 100)
+        thickness = 2
+        r = 10
+        d = 5
+        x2 = x + w
+        y2 = y + h
 
-#Position the windows next to eachother
-cv2.moveWindow("base-image",0,100)
-cv2.moveWindow("result-image",400,100)
+        # Top left
+        cv.line(frame, (x + r, y), (x + r + d, y), color, thickness)
+        cv.line(frame, (x, y + r), (x, y + r + d), color, thickness)
+        cv.ellipse(frame, (x + r, y + r), (r, r), 180, 0, 90, color, thickness)
 
-#Start the window thread for the two windows we are using
-cv2.startWindowThread()
+        # Top right
+        cv.line(frame, (x2 - r, y), (x2 - r - d, y), color, thickness)
+        cv.line(frame, (x2, y + r), (x2, y + r + d), color, thickness)
+        cv.ellipse(frame, (x2 - r, y + r), (r, r), 270, 0, 90, color, thickness)
 
-#Choose colour and font
-rectangleColor = (0,165,255)
-font = cv2.FONT_HERSHEY_SIMPLEX
+        # Bottom left
+        cv.line(frame, (x + r, y2), (x + r + d, y2), color, thickness)
+        cv.line(frame, (x, y2 - r), (x, y2 - r - d), color, thickness)
+        cv.ellipse(frame, (x + r, y2 - r), (r, r), 90, 0, 90, color, thickness)
 
-####
+        # Bottom right
+        cv.line(frame, (x2 - r, y2), (x2 - r - d, y2), color, thickness)
+        cv.line(frame, (x2, y2 - r), (x2, y2 - r - d), color, thickness)
+        cv.ellipse(frame, (x2 - r, y2 - r), (r, r), 0, 0, 90, color, thickness)
+        
+        # diva (my code obvs)
+        cv.putText(frame, "Who is that diva?", (40, 40), cv.FONT_HERSHEY_SCRIPT_COMPLEX, 1, (255, 0, 0), 2)
+    cv.imshow("diva detector", frame)
+
+
 while True:
-    #Retrieve the latest image from the webcam
-    rc,fullSizeBaseImage = capture.read()
+    # read camera stream
+    cap = cv.VideoCapture(0)
+    ret, frame = cap.read()
 
-    #Resize the image to 320x240
-    baseImage = cv2.resize( fullSizeBaseImage, (320, 240))
-
-    #Check if a key was pressed and if it was Q, then destroy all
-    #opencv windows and exit the application
-    pressedKey = cv2.waitKey(2)
-    if pressedKey == ord('Q'):
-        cv2.destroyAllWindows()
+    if not cap.isOpened:
+        print('--(!)Error opening video capture')
         exit(0)
 
-
-    #Result image is the image we will show the user, which is a
-    #combination of the original image from the webcam and the
-    #overlayed rectangle for the largest face
-    resultImage = baseImage.copy()
-
-
-    #For the face detection, we need to make use of a gray colored
-    #image so we will convert the baseImage to a gray-based image
-    gray = cv2.cvtColor(baseImage, cv2.COLOR_BGR2GRAY)
-    #Now use the haar cascade detector to find all faces in the
-    #image
-    faces = faceCascade.detectMultiScale(gray, 1.2, 5)
-
-    #Display  text if no faces seen
-    if len(faces) == 0:
-         cv2.putText(resultImage,
-                         'bot is looking...',
-                         (30,30),
-                         font, 0.6,
-                         (0,230,70),
-                         2,
-                         cv2.LINE_4)
-    #For now, we are only interested in the 'largest' face, and we
-    #determine this based on the largest area of the found
-    #rectangle. First initialize the required variables to 0
-    maxArea = 0
-    x = 0
-    y = 0
-    w = 0
-    h = 0
-
-
-    #Loop over all faces and check if the area for this face is
-    #the largest so far
-    for (_x,_y,_w,_h) in faces:
-        if  _w*_h > maxArea:
-            x = _x
-            y = _y
-            w = _w
-            h = _h
-            maxArea = w*h
-
-            #draw a rectangle
-            cv2.rectangle(resultImage,  (x-10, y-20),
-                                        (x + w+10 , y + h+20),
-                                        rectangleColor,2)
-            
-            # Use putText() method for
-            # inserting text on video
-            cv2.putText(resultImage, 
-                        'bot is watching', 
-                        (x-30, y-30), 
-                        font, 0.6, 
-                        (0, 255, 255), 
-                        2, 
-                        cv2.LINE_4)
+    if frame is None:
+        print('--(!) No captured frame -- Break!')
+        break
     
+    detectAndDisplay(frame)
+    if cv.waitKey(1) & 0xFF == ord('q'):
+        break
+cap.release()
+cv.destroyAllWindows()
 
-
-    #Since we want to show something larger on the screen than the
-    #original 320x240, we resize the image again
-    #
-    #Note that it would also be possible to keep the large version
-    #of the baseimage and make the result image a copy of this large
-    #base image and use the scaling factor to draw the rectangle
-    #at the right coordinates.
-    largeResult = cv2.resize(resultImage,
-                         (OUTPUT_SIZE_WIDTH,OUTPUT_SIZE_HEIGHT))
-
-    #Finally, we want to show the images on the screen
-    cv2.imshow("base-image", baseImage)
-    cv2.imshow("result-image", largeResult)
+    
